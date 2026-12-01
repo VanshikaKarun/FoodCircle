@@ -58,6 +58,15 @@ class OllamaClientIntegrationTest {
         assertThat(cosine(cafe, similar)).isGreaterThan(cosine(cafe, unrelated));
     }
 
+    // Check 4: the chat path works end to end (request JSON, endpoint, reply parsing). The system prompt forces a
+    // known word, so the test does not depend on how the model phrases things.
+    @Test
+    void chat_followsTheSystemPrompt() {
+        String answer = client.chat("Reply with exactly the word PONG and nothing else.", "ping");
+
+        assertThat(answer).containsIgnoringCase("pong");
+    }
+
     // Cosine similarity: how much two vectors point the same way. 1 = same direction, 0 = unrelated.
     // Full formula (dot product / both lengths), so this check does not depend on check 2.
     private static double cosine(float[] a, float[] b) {
