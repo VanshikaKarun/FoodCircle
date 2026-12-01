@@ -3,12 +3,16 @@ package com.vkarun.foodcircle.ai;
 import com.vkarun.foodcircle.common.AppConstants;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -65,6 +69,22 @@ class OllamaClientIntegrationTest {
         String answer = client.chat("Reply with exactly the word PONG and nothing else.", "ping");
 
         assertThat(answer).containsIgnoringCase("pong");
+    }
+
+    // Check 5: with a schema the reply is JSON with exactly our field, whatever the model would have said.
+    @Test
+    void chatJson_replyHasExactlyTheSchemaFields() {
+        Map<String, Object> schema = Map.of(
+                "type", "object",
+                "properties", Map.of("city", Map.of("type", "string")),
+                "required", List.of("city"),
+                "additionalProperties", false);
+
+        String json = client.chatJson("Name the city the user mentions.", "I live in Hyderabad.", "city", schema);
+
+        JsonNode reply = JsonMapper.builder().build().readTree(json);
+        assertThat(reply.propertyNames()).containsExactly("city");
+        assertThat(reply.get("city").asString()).containsIgnoringCase("hyderabad");
     }
 
     // Cosine similarity: how much two vectors point the same way. 1 = same direction, 0 = unrelated.
