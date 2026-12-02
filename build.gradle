@@ -32,6 +32,9 @@ dependencies {
     // Auth (D38): Spring Security + JWT checking as an OAuth2 resource server. Names checked on start.spring.io for Boot 4.1.1 (2026-10-30).
     implementation 'org.springframework.boot:spring-boot-starter-security'
     implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-resource-server'
+    // pgvector's "vector" column type + HQL functions like cosine_distance (D41). No version: Spring Boot picks the one
+    // matching our Hibernate (checked with gradlew dependencies, 2026-12-02).
+    implementation 'org.hibernate.orm:hibernate-vector'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'

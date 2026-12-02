@@ -1,5 +1,6 @@
 package com.vkarun.foodcircle.common;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -10,7 +11,10 @@ import org.springframework.security.web.SecurityFilterChain;
 
 // Who may call what (D38 choice E). Spring Security checks every request against these rules, top to bottom; the first match wins.
 // Tokens are checked by Spring's OAuth2 resource server using the JwtDecoder from JwtConfig (D38 choice A).
+// Only in a web app: admin runs with --spring.main.web-application-type=none (--import-osm, --embed-reviews) have no
+// HTTP requests to protect and no HttpSecurity bean, so without this condition they fail at startup (found 2026-12-02).
 @Configuration
+@ConditionalOnWebApplication
 public class SecurityConfig {
 
     @Bean
