@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 
 public interface ReviewRepository extends JpaRepository<Review, Long> {
@@ -16,6 +17,12 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     // the index in order and stops after `limit` rows. The EntityGraph loads each review's user in the same query.
     @EntityGraph(attributePaths = "user")
     List<Review> findByPlaceIdOrderByCreatedAtDescIdDesc(Long placeId, Limit limit);
+
+    // Semantic search: the reviews behind the search hits, with user, place AND dishes in one query, because the
+    // search service works outside a transaction (open-in-view is off), so nothing may be left to load lazily later.
+    // No order: the caller puts them back into the order of the search hits.
+    @EntityGraph(attributePaths = {"user", "place", "dishes"})
+    List<Review> findWithDetailsByIdIn(Collection<Long> ids);
 
     // ---- The feed: reviews written by the people `me` follows, newest first (fan-out on read, D3). ----
     // Two queries instead of one with an optional cursor: a null parameter in "? is null or ..." confuses PostgreSQL's type inference.

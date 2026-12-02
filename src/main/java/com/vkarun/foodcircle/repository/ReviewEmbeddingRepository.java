@@ -22,4 +22,23 @@ public interface ReviewEmbeddingRepository extends JpaRepository<ReviewEmbedding
               and not exists (select 1 from ReviewEmbedding e where e.review = r)
             order by r.id""")
     List<Review> findReviewsWithoutEmbedding(@Param("afterId") long afterId, Limit limit);
+
+    // One search hit: which review, and how far its vector is from the question's (cosine distance, 0 = same meaning).
+    // An interface: Spring Data fills it from the columns named review_id and distance.
+    interface Neighbour {
+        Long getReviewId();
+
+        double getDistance();
+    }
+
+    // Semantic search (D41): the `limit` review vectors closest to the question's vector, closest first.
+    // <=> is pgvector's cosine distance. Only vectors of the given model: vectors of different models are not comparable.
+    // The float[] arrives as real[]; cast(... as vector) turns it into a pgvector value (cast checked 2026-12-02).
+    @Query(nativeQuery = true, value = """
+            select e.review_id as reviewId, e.embedding <=> cast(:vector as vector) as distance
+            from review_embeddings e
+            where e.model = :model
+            order by distance
+            limit :limit""")
+    List<Neighbour> findClosest(@Param("vector") float[] vector, @Param("model") String model, @Param("limit") int limit);
 }

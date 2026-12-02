@@ -16,8 +16,11 @@ import org.springframework.data.domain.Limit;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 
 // review_embeddings against the real PostgreSQL test database (D41 storage decisions, 2026-11-28).
 @DataJpaTest
@@ -125,6 +128,30 @@ class ReviewEmbeddingRepositoryTest {
         assertThat(embeddingRepository.findReviewsWithoutEmbedding(0L, Limit.of(1)))   // batches respect the limit
                 .extracting(Review::getId)
                 .containsExactly(first.getId());
+    }
+
+    // Semantic search query: closest first, distance = cosine distance, limit respected, other models ignored.
+    @Test
+    void findClosest_returnsTheNearestVectorsFirst_withTheirDistance() {
+        Review same = review("same direction");
+        Review near = review("a little off");
+        Review opposite = review("opposite");
+        Review otherModel = review("other model");
+        embeddingRepository.save(new ReviewEmbedding(same, "test-model", vector768(1f, 0f)));
+        embeddingRepository.save(new ReviewEmbedding(near, "test-model", vector768(0.8f, 0.6f)));
+        embeddingRepository.save(new ReviewEmbedding(opposite, "test-model", vector768(-1f, 0f)));
+        embeddingRepository.save(new ReviewEmbedding(otherModel, "other-model", vector768(1f, 0f)));
+        entityManager.flush();
+
+        List<ReviewEmbeddingRepository.Neighbour> hits = embeddingRepository.findClosest(vector768(1f, 0f), "test-model", 10);
+
+        assertThat(hits).extracting(ReviewEmbeddingRepository.Neighbour::getReviewId)
+                .containsExactly(same.getId(), near.getId(), opposite.getId());
+        // 1 - cosine: 1-1, 1-0.8, 1-(-1). Close to, not exactly: 0.8 and 0.6 are stored as float (real), not exact decimals.
+        assertThat(hits.get(0).getDistance()).isCloseTo(0.0, within(1e-6));
+        assertThat(hits.get(1).getDistance()).isCloseTo(0.2, within(1e-6));
+        assertThat(hits.get(2).getDistance()).isCloseTo(2.0, within(1e-6));
+        assertThat(embeddingRepository.findClosest(vector768(1f, 0f), "test-model", 2)).hasSize(2);
     }
 
     // The next batch starts after the last id handled, so a review skipped in one batch is not fetched again.
