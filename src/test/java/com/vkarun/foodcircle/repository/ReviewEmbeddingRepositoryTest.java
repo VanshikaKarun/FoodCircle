@@ -16,9 +16,8 @@ import org.springframework.data.domain.Limit;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
-import java.util.Map;
-
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 // review_embeddings against the real PostgreSQL test database (D41 storage decisions, 2026-11-28).
 @DataJpaTest
@@ -57,28 +56,44 @@ class ReviewEmbeddingRepositoryTest {
         return reviewRepository.save(new Review(asha, place, 4, 4, text));
     }
 
-    // Proves what Hibernate 7.4.5 makes of a plain float[] field: a PostgreSQL array of 4-byte floats (real[]).
-    @Test
-    void embeddingColumn_isAnArrayOfRealNumbers() {
-        Map<String, Object> column = jdbcTemplate.queryForMap("""
-                select data_type, udt_name from information_schema.columns
-                where table_name = 'review_embeddings' and column_name = 'embedding'""");
+    // A 768-number vector (the column only accepts exactly 768) whose first numbers we choose; the rest are 0.
+    private static float[] vector768(float... first) {
+        float[] vector = new float[768];
+        System.arraycopy(first, 0, vector, 0, first.length);
+        return vector;
+    }
 
-        assertThat(column.get("data_type")).isEqualTo("ARRAY");
-        assertThat(column.get("udt_name")).isEqualTo("_float4");   // PostgreSQL's internal name for real[]
+    // Proves the column is pgvector's vector type with 768 dimensions (hibernate-vector, @Array(length = 768)).
+    // format_type gives the full type name including the size, e.g. "vector(768)".
+    @Test
+    void embeddingColumn_isAVectorOf768() {
+        String type = jdbcTemplate.queryForObject("""
+                select format_type(atttypid, atttypmod) from pg_attribute
+                where attrelid = 'review_embeddings'::regclass and attname = 'embedding'""", String.class);
+
+        assertThat(type).isEqualTo("vector(768)");
+    }
+
+    // PostgreSQL itself refuses a vector of the wrong size (a new guarantee real[] did not give).
+    @Test
+    void vectorOfTheWrongSize_isRejectedByTheDatabase() {
+        Review review = review("quiet cafe");
+
+        assertThatThrownBy(() -> embeddingRepository.saveAndFlush(new ReviewEmbedding(review, "test-model", new float[]{1f})))
+                .hasMessageContaining("expected 768 dimensions");
     }
 
     @Test
     void savedVector_comesBackWithExactlyTheSameNumbers() {
         Review review = review("quiet cafe");
-        float[] vector = {0.6f, -0.8f, 0.0123f};
+        float[] vector = vector768(0.6f, -0.8f, 0.0123f);
         embeddingRepository.save(new ReviewEmbedding(review, "test-model", vector));
 
         entityManager.flush();   // write to the database now
         entityManager.clear();   // forget the cached object, so the next read really comes from the database
 
         ReviewEmbedding loaded = embeddingRepository.findById(review.getId()).orElseThrow();
-        assertThat(loaded.getEmbedding()).containsExactly(0.6f, -0.8f, 0.0123f);
+        assertThat(loaded.getEmbedding()).containsExactly(vector);   // all 768 numbers, in order
         assertThat(loaded.getModel()).isEqualTo("test-model");
         assertThat(loaded.getReviewId()).isEqualTo(review.getId());   // the key is the review's own id
     }
@@ -86,7 +101,7 @@ class ReviewEmbeddingRepositoryTest {
     @Test
     void deletingTheReview_deletesItsVector() {
         Review review = review("quiet cafe");
-        embeddingRepository.saveAndFlush(new ReviewEmbedding(review, "test-model", new float[]{1f}));
+        embeddingRepository.saveAndFlush(new ReviewEmbedding(review, "test-model", vector768(1f)));
 
         // Plain SQL on purpose: this tests the database's own ON DELETE CASCADE, not Hibernate.
         jdbcTemplate.update("delete from reviews where id = ?", review.getId());
@@ -101,7 +116,7 @@ class ReviewEmbeddingRepositoryTest {
         Review embedded = review("has a vector");
         Review first = review("no vector yet");
         Review second = review("no vector either");
-        embeddingRepository.saveAndFlush(new ReviewEmbedding(embedded, "test-model", new float[]{1f}));
+        embeddingRepository.saveAndFlush(new ReviewEmbedding(embedded, "test-model", vector768(1f)));
 
         assertThat(embeddingRepository.findReviewsWithoutEmbedding(0L, Limit.of(10)))
                 .extracting(Review::getId)

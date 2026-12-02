@@ -24,8 +24,10 @@ public final class AppConstants {
         public static final String EMBEDDING_MODEL = "nomic-embed-text";
         // Understands the question and writes the answer.
         public static final String CHAT_MODEL = "llama3.2:3b";
-        // How long to wait for one Ollama call before giving up.
-        public static final Duration TIMEOUT = Duration.ofSeconds(30);
+        // How long to wait for one Ollama call before giving up. Raised from 30 s on 2026-12-02 (user decision): a chat
+        // call with the model not yet in memory took 31.5 s and failed. Shared by embed and chat for now; one timeout
+        // per call type (embed 30 s, chat 120 s) is the better design, noted for later.
+        public static final Duration TIMEOUT = Duration.ofSeconds(120);
     }
 
     // Login and JWT (D38).
