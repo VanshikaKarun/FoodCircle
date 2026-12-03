@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 
 // The key type is Long because a ReviewEmbedding's id is its review's id.
@@ -22,4 +23,44 @@ public interface ReviewEmbeddingRepository extends JpaRepository<ReviewEmbedding
               and not exists (select 1 from ReviewEmbedding e where e.review = r)
             order by r.id""")
     List<Review> findReviewsWithoutEmbedding(@Param("afterId") long afterId, Limit limit);
+
+    // One search hit: which review, and how far its vector is from the question's (cosine distance, 0 = same meaning).
+    // An interface: Spring Data fills it from the columns named review_id and distance.
+    interface Neighbour {
+        Long getReviewId();
+
+        double getDistance();
+    }
+
+    // One hit of findClosestInPlaces: which review, of which place, how far.
+    interface PlaceNeighbour {
+        Long getReviewId();
+        Long getPlaceId();
+        double getDistance();
+    }
+
+    // Semantic search (D41): the `limit` review vectors closest to the question's vector, closest first.
+    // <=> is pgvector's cosine distance. Only vectors of the given model: vectors of different models are not comparable.
+    // The float[] arrives as real[]; cast(... as vector) turns it into a pgvector value (cast checked 2026-12-02).
+    @Query(nativeQuery = true, value = """
+            select e.review_id as reviewId, e.embedding <=> cast(:vector as vector) as distance
+            from review_embeddings e
+            where e.model = :model
+            order by distance
+            limit :limit""")
+    List<Neighbour> findClosest(@Param("vector") float[] vector, @Param("model") String model, @Param("limit") int limit);
+
+    // Semantic ranking inside chosen places (assistant PLACE path): the `limit` reviews of these places whose vectors are
+    // closest to the question's, closest first, only vectors of the given model. placeIds must not be empty: "in ()" is
+    // invalid SQL.
+    @Query(nativeQuery = true, value = """
+            select e.review_id as reviewId, e.embedding <=> cast(:vector as vector) as distance, r.place_id as placeId
+            from review_embeddings e
+            join reviews r on r.id = e.review_id
+            where r.place_id in (:placeIds)
+              and e.model = :model
+            order by distance
+            limit :limit""")
+    List<PlaceNeighbour> findClosestInPlaces(@Param("vector") float[] vector, @Param("model") String model,
+                                             @Param("placeIds") Collection<Long> placeIds, @Param("limit") int limit);
 }

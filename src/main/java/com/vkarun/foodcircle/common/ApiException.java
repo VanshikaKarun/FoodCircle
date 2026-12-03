@@ -34,6 +34,11 @@ public final class ApiException extends RuntimeException {
         return new ApiException(HttpStatus.UNAUTHORIZED, message);
     }
 
+    // 503: a service we depend on (Ollama) is down or too slow; the same request may work later.
+    public static ApiException serviceUnavailable(String message) {
+        return new ApiException(HttpStatus.SERVICE_UNAVAILABLE, message);
+    }
+
     public HttpStatus getStatus() {
         return status;
     }

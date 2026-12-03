@@ -28,4 +28,8 @@ public interface PlaceRepository extends JpaRepository<Place, Long> {
     // any % or _ the user typed with a backslash, which is why the query declares the escape character.
     @Query("select p from Place p where p.name ilike :pattern escape '\\' and p.closedAt is null order by p.name, p.id")
     List<Place> findOpenByNamePattern(@Param("pattern") String pattern, Limit limit);
+
+    // Open places whose name equals the given name, ignoring case: the branches of one chain.
+    @Query("select p from Place p where lower(p.name) = lower(:place) and p.closedAt is null order by p.id")
+    List<Place> findOpenByExactNameIgnoreCase(@Param("place") String place);
 }

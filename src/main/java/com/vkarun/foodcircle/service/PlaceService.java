@@ -80,8 +80,8 @@ public class PlaceService {
 
     // "%text%" for LIKE. In LIKE, % and _ are wildcards and \ is our escape character, so each of them typed by the
     // user gets a backslash and is then matched as plain text. The backslash must be escaped first, or the backslashes
-    // added for % and _ would be doubled.
-    static String likePattern(String text) {
+    // added for % and _ would be doubled. Public: the assistant's branch search (assistant/BranchFinder) reuses it.
+    public static String likePattern(String text) {
         String escaped = text
                 .replace("\\", "\\\\")
                 .replace("%", "\\%")
