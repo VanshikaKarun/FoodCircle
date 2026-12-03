@@ -154,6 +154,71 @@ class ReviewEmbeddingRepositoryTest {
         assertThat(embeddingRepository.findClosest(vector768(1f, 0f), "test-model", 2)).hasSize(2);
     }
 
+    // A second place for the "only these places" tests; same coordinates are fine, distance plays no part here.
+    private Place otherPlace() {
+        return placeRepository.save(new Place(OsmType.NODE, 2L, "Cafe Two", PlaceCategory.CAFE, null, 17.4, 78.4, null));
+    }
+
+    // Assistant PLACE path: rank only the reviews of the given places. A review of another place is left out even
+    // when its vector is identical to the question's.
+    @Test
+    void findClosestInPlaces_returnsOnlyReviewsOfTheGivenPlaces_withTheirPlaceId() {
+        Place other = otherPlace();
+        Review here = review("review of Cafe One");
+        Review elsewhere = reviewRepository.save(new Review(asha, other, 4, 4, "review of Cafe Two"));
+        embeddingRepository.save(new ReviewEmbedding(here, "test-model", vector768(1f, 0f)));
+        embeddingRepository.save(new ReviewEmbedding(elsewhere, "test-model", vector768(1f, 0f)));
+        entityManager.flush();
+
+        List<ReviewEmbeddingRepository.PlaceNeighbour> hits =
+                embeddingRepository.findClosestInPlaces(vector768(1f, 0f), "test-model", List.of(place.getId()), 10);
+
+        assertThat(hits).extracting(ReviewEmbeddingRepository.PlaceNeighbour::getReviewId).containsExactly(here.getId());
+        assertThat(hits.get(0).getPlaceId()).isEqualTo(place.getId());
+        assertThat(hits.get(0).getDistance()).isCloseTo(0.0, within(1e-6));
+    }
+
+    // Same ordering, model filter and limit rules as findClosest, now inside one place.
+    @Test
+    void findClosestInPlaces_returnsTheNearestFirst_onlyTheGivenModel_andHonoursTheLimit() {
+        Review same = review("same direction");
+        Review near = review("a little off");
+        Review opposite = review("opposite");
+        Review otherModel = review("other model");
+        embeddingRepository.save(new ReviewEmbedding(same, "test-model", vector768(1f, 0f)));
+        embeddingRepository.save(new ReviewEmbedding(near, "test-model", vector768(0.8f, 0.6f)));
+        embeddingRepository.save(new ReviewEmbedding(opposite, "test-model", vector768(-1f, 0f)));
+        embeddingRepository.save(new ReviewEmbedding(otherModel, "other-model", vector768(1f, 0f)));
+        entityManager.flush();
+
+        List<ReviewEmbeddingRepository.PlaceNeighbour> hits =
+                embeddingRepository.findClosestInPlaces(vector768(1f, 0f), "test-model", List.of(place.getId()), 10);
+
+        assertThat(hits).extracting(ReviewEmbeddingRepository.PlaceNeighbour::getReviewId)
+                .containsExactly(same.getId(), near.getId(), opposite.getId());
+        assertThat(hits.get(1).getDistance()).isCloseTo(0.2, within(1e-6));
+        assertThat(embeddingRepository.findClosestInPlaces(vector768(1f, 0f), "test-model", List.of(place.getId()), 2))
+                .hasSize(2);
+    }
+
+    // The fallback to other branches passes several place ids at once: hits from all of them, sorted by distance
+    // across places (not grouped by place).
+    @Test
+    void findClosestInPlaces_withSeveralPlaces_mixesTheirReviewsInDistanceOrder() {
+        Place other = otherPlace();
+        Review far = review("far, Cafe One");
+        Review close = reviewRepository.save(new Review(asha, other, 4, 4, "close, Cafe Two"));
+        embeddingRepository.save(new ReviewEmbedding(far, "test-model", vector768(0f, 1f)));
+        embeddingRepository.save(new ReviewEmbedding(close, "test-model", vector768(1f, 0f)));
+        entityManager.flush();
+
+        List<ReviewEmbeddingRepository.PlaceNeighbour> hits = embeddingRepository.findClosestInPlaces(
+                vector768(1f, 0f), "test-model", List.of(place.getId(), other.getId()), 10);
+
+        assertThat(hits).extracting(ReviewEmbeddingRepository.PlaceNeighbour::getPlaceId)
+                .containsExactly(other.getId(), place.getId());
+    }
+
     // The next batch starts after the last id handled, so a review skipped in one batch is not fetched again.
     @Test
     void findReviewsWithoutEmbedding_startsAfterTheGivenId() {

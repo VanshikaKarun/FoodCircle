@@ -119,6 +119,40 @@ class PlaceRepositoryTest {
         assertThat(result).extracting(Place::getName).containsExactly("Hotel PARADISE", "Paradise Biryani");
     }
 
+    // Assistant PLACE path: the branches of a chain are the places with exactly that name, ignoring case.
+    // "Paradise Biryani" is a different name, so it is not a branch of "Paradise".
+    @Test
+    void findOpenByExactNameIgnoreCase_matchesTheWholeNameIgnoringCase_sortedById() {
+        Place first = placeRepository.save(named(1, "Paradise"));
+        Place second = placeRepository.save(named(2, "PARADISE"));
+        placeRepository.save(named(3, "Paradise Biryani"));
+        placeRepository.save(named(4, "Hotel Paradise"));
+
+        List<Place> result = placeRepository.findOpenByExactNameIgnoreCase("paradise");
+
+        assertThat(result).extracting(Place::getId).containsExactly(first.getId(), second.getId());
+    }
+
+    @Test
+    void findOpenByExactNameIgnoreCase_skipsClosedPlaces() {
+        Place closed = named(1, "Paradise");
+        closed.markClosed();
+        placeRepository.save(closed);
+        Place open = placeRepository.save(named(2, "Paradise"));
+
+        List<Place> result = placeRepository.findOpenByExactNameIgnoreCase("Paradise");
+
+        assertThat(result).extracting(Place::getId).containsExactly(open.getId());
+    }
+
+    @Test
+    void findOpenByExactNameIgnoreCase_returnsNothingWhenNoNameIsEqual() {
+        placeRepository.save(named(1, "Paradise"));
+
+        // A misspelling finds nothing here; the fuzzy (pg_trgm) step handles it later.
+        assertThat(placeRepository.findOpenByExactNameIgnoreCase("Paradice")).isEmpty();
+    }
+
     @Test
     void findOpenByNamePattern_skipsClosedPlacesAndHonoursTheLimit() {
         Place closed = named(1, "Old Paradise");

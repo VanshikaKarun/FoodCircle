@@ -66,4 +66,34 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
               and r.user_id in (select f.followee_id from follows f where f.follower_id = :me)
             order by r.user_id, r.created_at desc, r.id desc""")
     List<Review> findLatestReviewPerFollowee(@Param("placeId") Long placeId, @Param("me") Long me);
+
+    // ---- Assistant PLACE path: rating numbers per branch (D41, piece 3b-1). ----
+
+    // One row of findRatingStats: the numbers of one place. Averages are null when no review has that kind of rating.
+    interface PlaceRatingStats {
+        Long getPlaceId();
+        long getReviewCount();
+        Double getAvgFood();
+        Double getAvgAmbience();
+        Double getAvgOverall();
+    }
+
+    // Count and average ratings of each given place, computed by PostgreSQL (one row per place, not every review).
+    // A place without reviews has no row. avg() skips nulls, so avgFood averages only reviews that rated the food.
+    // avgOverall uses the D13 rule per review (average of the ratings given, rounded to one decimal, as
+    // Review.getOverallRating() does) and then averages those. cast(... as ...) instead of ::type because Hibernate
+    // would read ":numeric" as a named parameter. placeIds must not be empty: "in ()" is invalid SQL.
+    @Query(nativeQuery = true, value = """
+            select r.place_id as placeId,
+                   count(*) as reviewCount,
+                   cast(avg(r.food_rating) as double precision) as avgFood,
+                   cast(avg(r.ambience_rating) as double precision) as avgAmbience,
+                   cast(avg(round(
+                           cast(coalesce(r.food_rating, 0) + coalesce(r.ambience_rating, 0) as numeric)
+                           / nullif(cast(r.food_rating is not null as int) + cast(r.ambience_rating is not null as int), 0),
+                           1)) as double precision) as avgOverall
+            from reviews r
+            where r.place_id in (:placeIds)
+            group by r.place_id""")
+    List<PlaceRatingStats> findRatingStats(@Param("placeIds") Collection<Long> placeIds);
 }
