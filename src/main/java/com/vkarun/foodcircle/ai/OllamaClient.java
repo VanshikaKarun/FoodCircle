@@ -27,7 +27,10 @@ public class OllamaClient {
                 .build();
     }
 
-    // Turns one text into its vector (768 numbers for nomic-embed-text).
+    // Turns one text into its vector (768 numbers for nomic-embed-text), normalised to length 1.
+    // Normalising here, in the one place every vector comes from, guarantees that stored review vectors and question
+    // vectors always get the same treatment (decision d; user decision 2026-12-04 to keep it in one place).
+    // Failures are not caught: each caller decides (the backfill stops, the web features answer 503).
     public float[] embed(String text) {
         EmbedResponse response = restClient.post()
                 .uri("/v1/embeddings")                                                // OpenAI-compatible endpoint
@@ -39,7 +42,7 @@ public class OllamaClient {
                 || response.data().get(0).embedding() == null) {
             throw new IllegalStateException("Ollama returned no embedding");
         }
-        return response.data().get(0).embedding();    // one text in, so exactly one vector out
+        return VectorMath.normalise(response.data().get(0).embedding());   // one text in, so exactly one vector out
     }
 
     // Asks the chat model one question: standing instructions (system) + the question (user). Returns the reply text.

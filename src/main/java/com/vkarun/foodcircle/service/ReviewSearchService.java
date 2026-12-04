@@ -1,7 +1,6 @@
 package com.vkarun.foodcircle.service;
 
 import com.vkarun.foodcircle.ai.OllamaClient;
-import com.vkarun.foodcircle.ai.VectorMath;
 import com.vkarun.foodcircle.common.ApiException;
 import com.vkarun.foodcircle.common.AppConstants;
 import com.vkarun.foodcircle.dto.ReviewResponse;
@@ -58,10 +57,10 @@ public class ReviewSearchService {
         return results;
     }
 
-    // The question gets exactly the same treatment as the reviews: same model, normalised to length 1.
+    // The question's vector, made like the reviews' (same model, normalised by the client).
     private float[] embed(String query) {
         try {
-            return VectorMath.normalise(ollamaClient.embed(query));
+            return ollamaClient.embed(query);
         } catch (RuntimeException e) {
             // Without the question's vector there is nothing to compare: an honest 503, not a 500 (user decision 4a).
             log.warn("review search: embedding the question failed: {}", e.toString());
