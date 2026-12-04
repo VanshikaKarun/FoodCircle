@@ -96,4 +96,31 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
             where r.place_id in (:placeIds)
             group by r.place_id""")
     List<PlaceRatingStats> findRatingStats(@Param("placeIds") Collection<Long> placeIds);
+
+    // One row of findDishCounts: one dish at one place and how often it was marked liked / disliked.
+    interface PlaceDishCount {
+        Long getPlaceId();
+        String getDish();
+        long getLiked();
+        long getDisliked();
+    }
+
+    // Assistant PLACE path (piece 3b-2): dishes of the given places whose name matches `pattern` (built with
+    // PlaceService.likePattern, e.g. "%biryani%"), counted per place. Dishes listed without an opinion (liked null)
+    // are not counted (user decision 2026-12-03). Names are grouped ignoring case, because dishes are free text (D12):
+    // "Chicken Biryani" and "chicken biryani" are one dish; min() picks one of the spellings to show.
+    // Most-mentioned dish first within each place. placeIds must not be empty: "in ()" is invalid SQL.
+    @Query(nativeQuery = true, value = """
+            select r.place_id as placeId,
+                   min(d.dish_name) as dish,
+                   count(*) filter (where d.liked) as liked,
+                   count(*) filter (where not d.liked) as disliked
+            from review_dishes d
+            join reviews r on r.id = d.review_id
+            where r.place_id in (:placeIds)
+              and d.liked is not null
+              and d.dish_name ilike :pattern escape '\\'
+            group by r.place_id, lower(d.dish_name)
+            order by r.place_id, count(*) desc, min(d.dish_name)""")
+    List<PlaceDishCount> findDishCounts(@Param("placeIds") Collection<Long> placeIds, @Param("pattern") String pattern);
 }

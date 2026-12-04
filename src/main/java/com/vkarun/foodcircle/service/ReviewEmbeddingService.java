@@ -1,7 +1,6 @@
 package com.vkarun.foodcircle.service;
 
 import com.vkarun.foodcircle.ai.OllamaClient;
-import com.vkarun.foodcircle.ai.VectorMath;
 import com.vkarun.foodcircle.common.AppConstants;
 import com.vkarun.foodcircle.entity.Review;
 import com.vkarun.foodcircle.entity.ReviewEmbedding;
@@ -50,7 +49,7 @@ public class ReviewEmbeddingService {
                 skipped++;   // no text and no dishes: nothing to embed
                 continue;
             }
-            float[] vector = VectorMath.normalise(ollamaClient.embed(text.get()));
+            float[] vector = ollamaClient.embed(text.get());   // already normalised by the client
             embeddingRepository.save(new ReviewEmbedding(review, AppConstants.Ollama.EMBEDDING_MODEL, vector));
             saved++;
         }

@@ -47,11 +47,12 @@ public record PlaceFacts(
             Double avgAmbience,
             Double avgOverall,
             int reviewCount,
+            // The topic = what the user asked about (lookingFor, e.g. "biryani"). When nothing about it was found:
+            // topicFound false, count 0, both lists empty.
             boolean topicFound,
-            // The three below are null when topicFound is false.
-            Integer topicReviewCount,
-            List<DishCount> topicDishes,       // dishes whose name contains lookingFor, e.g. "Chicken Biryani"
-            List<TopicReview> topicReviews) {  // the on-topic reviews, most similar first, at most 30
+            int topicReviewCount,              // on-topic reviews among the 30 closest we look at, so at most 30
+            List<DishCount> topicDishes,       // dishes whose name contains lookingFor, e.g. "Chicken biryani"
+            List<TopicReview> topicReviews) {  // the on-topic reviews, most similar first
     }
 
     // How often a dish was marked liked / disliked in the branch's reviews (dishes listed without an opinion are not

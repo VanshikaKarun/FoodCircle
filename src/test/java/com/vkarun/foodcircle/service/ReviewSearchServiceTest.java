@@ -110,13 +110,6 @@ class ReviewSearchServiceTest {
     }
 
     @Test
-    void theQuestionVector_isNormalisedLikeTheReviews() {
-        given(ollamaClient.embed(anyString())).willReturn(vector768(10f, 0f));   // length 10, not 1
-
-        assertThat(searchService.search("coffee", 1).get(0).similarity()).isCloseTo(1.0, within(1e-6));
-    }
-
-    @Test
     void limit_isRespected() {
         given(ollamaClient.embed(anyString())).willReturn(vector768(0f, 1f));
 
