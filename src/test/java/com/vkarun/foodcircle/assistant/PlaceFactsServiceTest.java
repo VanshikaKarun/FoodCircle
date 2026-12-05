@@ -127,7 +127,7 @@ class PlaceFactsServiceTest {
         // Chain: 2 branches, 3 reviews, (4.5 + 2.0 + 4.0) / 3 = 3.5
         assertThat(facts.chain().openBranches()).isEqualTo(2);
         assertThat(facts.chain().reviewCount()).isEqualTo(3);
-        assertThat(facts.chain().avgOverall()).isEqualTo(3.5);
+        assertThat(facts.chain().rating()).isEqualTo(3.5);
         assertThat(facts.distanceNote()).isEqualTo("straight-line distance");
     }
 
@@ -147,7 +147,7 @@ class PlaceFactsServiceTest {
         // The nearest branch is still described, with its own ratings, and says "nothing about the topic".
         assertThat(facts.nearestBranch().distanceKm()).isEqualTo(1.1);
         assertThat(facts.nearestBranch().topicFound()).isFalse();
-        assertThat(facts.nearestBranch().avgOverall()).isEqualTo(3.0);
+        assertThat(facts.nearestBranch().rating()).isEqualTo(3.0);
         // The branch with the topic: the nearest one that has it (5.6 km), not the 10 km one.
         assertThat(facts.topicBranch().distanceKm()).isEqualTo(5.6);
         assertThat(facts.topicBranch().topicReviews()).extracting(PlaceFacts.TopicReview::text)

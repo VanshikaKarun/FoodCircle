@@ -13,30 +13,35 @@ final class RatingMath {
     private RatingMath() {
     }
 
+    // How many review texts go to the model per branch. The first live run sent 24 and the small model then dropped
+    // rules (no distance, no chain sentence) and took ~13 s; 8 is a starting value (user, 2026-12-04).
+    static final int MAX_REVIEW_TEXTS = 8;
+
     // Everything about one branch, built in one go.
     //   stats:        its row from findRatingStats, or null when it has no reviews (the query returns no row then)
     //   topicDishes:  its dishes about the topic (findDishCounts), empty when none
-    //   topicReviews: its reviews about the topic (vector search above the cutoff), empty when none
-    // The topic counts as found when either list has something.
+    //   topicReviews: ALL its reviews about the topic (vector search above the cutoff), most similar first, empty when none
+    // The topic counts as found when either list has something. topicReviewCount counts all of them; only the first
+    // MAX_REVIEW_TEXTS texts are kept as a sample for the model.
     static PlaceFacts.Branch branch(BranchFinder.Branch branch, PlaceRatingStats stats,
                                     List<PlaceFacts.DishCount> topicDishes, List<PlaceFacts.TopicReview> topicReviews) {
         Place place = branch.place();
         boolean topicFound = !topicDishes.isEmpty() || !topicReviews.isEmpty();
 
-        Double avgFood = null;
-        Double avgAmbience = null;
-        Double avgOverall = null;
+        Double rating = null;
+        Double foodRating = null;
         int reviewCount = 0;
         if (stats != null) {
-            avgFood = round1(stats.getAvgFood());
-            avgAmbience = round1(stats.getAvgAmbience());
-            avgOverall = round1(stats.getAvgOverall());
+            rating = round1(stats.getAvgOverall());
+            foodRating = round1(stats.getAvgFood());
             reviewCount = (int) stats.getReviewCount();
         }
 
+        List<PlaceFacts.TopicReview> sample = topicReviews.subList(0, Math.min(MAX_REVIEW_TEXTS, topicReviews.size()));
+
         return new PlaceFacts.Branch(place.getName(), place.getAddress(), round1(branch.distanceKm()),
-                avgFood, avgAmbience, avgOverall, reviewCount,
-                topicFound, topicReviews.size(), topicDishes, topicReviews);
+                rating, foodRating, reviewCount,
+                topicFound, topicReviews.size(), topicDishes, List.copyOf(sample));
     }
 
     // The chain overview. allStats = the rows of all branches (branches without reviews have none).
@@ -50,8 +55,8 @@ final class RatingMath {
             reviewCount += stats.getReviewCount();
             weightedSum += stats.getAvgOverall() * stats.getReviewCount();
         }
-        Double avgOverall = reviewCount == 0 ? null : round1(weightedSum / reviewCount);
-        return new PlaceFacts.Chain(openBranches, avgOverall, (int) reviewCount);
+        Double rating = reviewCount == 0 ? null : round1(weightedSum / reviewCount);
+        return new PlaceFacts.Chain(openBranches, rating, (int) reviewCount);
     }
 
     // One decimal, as shown to the user (3.6607 -> 3.7). null stays null.

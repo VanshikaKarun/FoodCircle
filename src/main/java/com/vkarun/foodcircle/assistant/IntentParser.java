@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
 // Assistant call 1 (D41): question text -> AssistantIntent.
-// The model reads the question (IntentPrompt), Ollama forces the reply into our shape (IntentSchema),
+// The model reads the question (Prompts.INTENT), Ollama forces the reply into our shape (IntentSchema),
 // Jackson turns the JSON text into the record, and Java checks the values before anyone uses them.
 // Never throws: if Ollama is down or the reply is unusable, a default intent is returned (degrade, don't fail).
 @Component
@@ -31,7 +31,7 @@ public class IntentParser {
     public AssistantIntent understand(String question) {
         AssistantIntent raw;
         try {
-            String json = ollamaClient.chatJson(IntentPrompt.SYSTEM, question, "intent", IntentSchema.SCHEMA);
+            String json = ollamaClient.chatJson(Prompts.INTENT, question, "intent", IntentSchema.SCHEMA);
             raw = jsonMapper.readValue(json, AssistantIntent.class);
         } catch (RuntimeException e) {
             // Ollama down, timeout, HTTP error, empty answer or JSON we cannot read: all RuntimeExceptions.
