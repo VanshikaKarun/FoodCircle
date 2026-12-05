@@ -4,7 +4,6 @@ import com.vkarun.foodcircle.ai.OllamaClient;
 import com.vkarun.foodcircle.common.ApiException;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
-import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
 
@@ -13,50 +12,76 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-// Call 2 without a real model: the client is a Mockito fake, so the test checks what we SEND and how we handle the
-// reply or a failure. Whether the model writes a good answer is checked live, not here.
+// The answer = Java sentences + call 2's summary, without a real model: the client is a Mockito fake, so the test
+// checks what we SEND, how the parts are joined and when call 2 is skipped. The summary's quality is checked live.
 class PlaceAnswerWriterTest {
 
-    private static final String QUESTION = "  Is Paradise's biryani good?  ";
+    private static final List<PlaceFacts.TopicReview> REVIEWS = List.of(
+            new PlaceFacts.TopicReview(4.5, "Best biryani in town"),
+            new PlaceFacts.TopicReview(3.0, "  Good biryani,\nbut we waited long  "));
 
-    private static final PlaceFacts FACTS = new PlaceFacts(
-            "Paradise", "biryani", PlaceFacts.TopicResult.AT_NEAREST,
-            new PlaceFacts.Chain(8, 3.6, 78),
-            new PlaceFacts.Branch("Paradise", null, 1.1, 3.7, 4.4, 28, true, 1,
-                    List.of(new PlaceFacts.DishCount("Chicken biryani", 19, 0)),
-                    List.of(new PlaceFacts.TopicReview(4.5, "Best biryani in town"))),
-            null,
-            "straight-line distance");
+    private static PlaceFacts.Branch branch(double km, List<PlaceFacts.TopicReview> reviews) {
+        return new PlaceFacts.Branch("Paradise", null, km, 3.7, 4.4, 28, !reviews.isEmpty(), reviews.size(),
+                List.of(), reviews);
+    }
+
+    private static PlaceFacts facts(PlaceFacts.TopicResult result, PlaceFacts.Branch nearest, PlaceFacts.Branch topic) {
+        return new PlaceFacts("Paradise", "biryani", result, new PlaceFacts.Chain(1, 3.7, 28), nearest, topic,
+                "straight-line distance");
+    }
 
     private final OllamaClient client = mock(OllamaClient.class);
-    private final PlaceAnswerWriter writer = new PlaceAnswerWriter(client, JsonMapper.builder().build());
+    private final PlaceAnswerWriter writer = new PlaceAnswerWriter(client);
 
     @Test
-    void userMessage_holdsTheTrimmedQuestion_thenTheFactsAsJson() {
-        String message = writer.userMessage(QUESTION, FACTS);
-
-        assertThat(message).startsWith("QUESTION: Is Paradise's biryani good?\nFACTS: {");
-        assertThat(message).contains("\"topicResult\":\"AT_NEAREST\"");
-        assertThat(message).contains("{\"dish\":\"Chicken biryani\",\"liked\":19,\"disliked\":0}");
-        assertThat(message).contains("\"distanceNote\":\"straight-line distance\"");
-        // Null fields are left out (@JsonInclude NON_NULL): no topicBranch, no address, never the word null.
-        assertThat(message).doesNotContain("topicBranch").doesNotContain("address").doesNotContain("null");
+    void userMessage_hasTheTopic_thenOneReviewPerLine() {
+        assertThat(PlaceAnswerWriter.userMessage("biryani", REVIEWS)).isEqualTo("""
+                TOPIC: biryani
+                REVIEWS:
+                - Best biryani in town
+                - Good biryani, but we waited long
+                """);
     }
 
     @Test
-    void write_sendsTheAnswerPromptAndReturnsTheTrimmedReply() {
-        when(client.chat(eq(Prompts.PLACE_ANSWER), anyString())).thenReturn("  The biryani is liked.  \n");
+    void reviewsToSummarise_comeFromTheBranchTheAnswerTalksAbout() {
+        PlaceFacts.Branch near = branch(1.1, List.of());
+        PlaceFacts.Branch other = branch(5.6, REVIEWS);
 
-        assertThat(writer.write(QUESTION, FACTS)).isEqualTo("The biryani is liked.");
+        assertThat(PlaceAnswerWriter.reviewsToSummarise(facts(PlaceFacts.TopicResult.AT_NEAREST, other, null)))
+                .isEqualTo(REVIEWS);
+        assertThat(PlaceAnswerWriter.reviewsToSummarise(facts(PlaceFacts.TopicResult.AT_OTHER_BRANCH, near, other)))
+                .isEqualTo(REVIEWS);
+        assertThat(PlaceAnswerWriter.reviewsToSummarise(facts(PlaceFacts.TopicResult.NOT_FOUND, near, null)))
+                .isEmpty();
+    }
+
+    @Test
+    void write_joinsTheJavaSentencesAndTheTrimmedSummary() {
+        PlaceFacts facts = facts(PlaceFacts.TopicResult.AT_NEAREST, branch(1.1, REVIEWS), null);
+        when(client.chat(eq(Prompts.PLACE_REVIEW_SUMMARY), anyString())).thenReturn("  Reviewers love the biryani.  \n");
+
+        assertThat(writer.write(facts)).isEqualTo(FactSentences.write(facts) + " Reviewers love the biryani.");
+    }
+
+    @Test
+    void write_withNothingToSummarise_skipsCall2() {
+        PlaceFacts facts = facts(PlaceFacts.TopicResult.NOT_FOUND, branch(1.1, List.of()), null);
+
+        assertThat(writer.write(facts)).isEqualTo(FactSentences.write(facts));
+        verify(client, never()).chat(anyString(), anyString());
     }
 
     @Test
     void write_whenOllamaFails_isA503() {
+        PlaceFacts facts = facts(PlaceFacts.TopicResult.AT_NEAREST, branch(1.1, REVIEWS), null);
         when(client.chat(anyString(), anyString())).thenThrow(new IllegalStateException("Ollama down"));
 
-        assertThatThrownBy(() -> writer.write(QUESTION, FACTS))
+        assertThatThrownBy(() -> writer.write(facts))
                 .isInstanceOfSatisfying(ApiException.class,
                         e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE));
     }

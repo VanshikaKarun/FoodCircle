@@ -10,7 +10,7 @@ import java.util.Optional;
 // The assistant (D41), start to end:
 //   call 1 (IntentParser)          question -> intent: which path, which place, which topic
 //   PLACE path (PlaceFactsService)  Java collects the facts
-//   call 2 (PlaceAnswerWriter)     the model puts the facts into words
+//   PlaceAnswerWriter               Java writes the number sentences, call 2 adds a short review summary
 // NEARBY is not built yet: such questions get a fixed reply for now (user decision 2026-12-04).
 @Service
 public class AssistantService {
@@ -46,8 +46,8 @@ public class AssistantService {
             return new AssistantResponse(notFound, intent, null);
         }
 
-        // Call 2: the answer from the facts only.
-        String answer = placeAnswerWriter.write(question, facts.get());
+        // Java writes the numbers, call 2 summarises the reviews (skipped when there is nothing to summarise).
+        String answer = placeAnswerWriter.write(facts.get());
         log.debug("assistant PLACE \"{}\" / \"{}\" -> {}", intent.placeName(), intent.lookingFor(), facts.get().topicResult());
         return new AssistantResponse(answer, intent, facts.get());
     }

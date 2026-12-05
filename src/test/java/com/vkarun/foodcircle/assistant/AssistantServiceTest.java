@@ -38,7 +38,7 @@ class AssistantServiceTest {
     void placeQuestion_buildsTheFacts_andCall2WritesTheAnswer() {
         when(intentParser.understand(QUESTION)).thenReturn(PLACE_INTENT);
         when(placeFactsService.build("Paradise", "biryani", 17.44, 78.39)).thenReturn(Optional.of(FACTS));
-        when(placeAnswerWriter.write(QUESTION, FACTS)).thenReturn("The biryani is liked.");
+        when(placeAnswerWriter.write(FACTS)).thenReturn("The biryani is liked.");
 
         AssistantResponse response = service.ask(QUESTION, 17.44, 78.39);
 
@@ -56,7 +56,7 @@ class AssistantServiceTest {
 
         assertThat(response.answer()).isEqualTo("I couldn't find a place called \"Paradise\" in Hyderabad.");
         assertThat(response.facts()).isNull();
-        verify(placeAnswerWriter, never()).write(anyString(), any());
+        verify(placeAnswerWriter, never()).write(any());
     }
 
     @Test
@@ -69,6 +69,6 @@ class AssistantServiceTest {
         assertThat(response.answer()).isEqualTo(AssistantService.NEARBY_NOT_READY);
         assertThat(response.intent()).isEqualTo(nearby);
         verify(placeFactsService, never()).build(anyString(), anyString(), anyDouble(), anyDouble());
-        verify(placeAnswerWriter, never()).write(anyString(), any());
+        verify(placeAnswerWriter, never()).write(any());
     }
 }
