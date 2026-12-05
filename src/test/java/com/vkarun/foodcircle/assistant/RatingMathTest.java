@@ -36,9 +36,8 @@ class RatingMathTest {
         assertThat(branch.name()).isEqualTo("Paradise");
         assertThat(branch.address()).isEqualTo("MG Road");
         assertThat(branch.distanceKm()).isEqualTo(1.1);
-        assertThat(branch.avgFood()).isEqualTo(4.4);
-        assertThat(branch.avgAmbience()).isEqualTo(2.9);
-        assertThat(branch.avgOverall()).isEqualTo(3.7);
+        assertThat(branch.foodRating()).isEqualTo(4.4);
+        assertThat(branch.rating()).isEqualTo(3.7);
         assertThat(branch.reviewCount()).isEqualTo(28);
         assertThat(branch.topicFound()).isFalse();
         assertThat(branch.topicReviewCount()).isZero();
@@ -67,14 +66,29 @@ class RatingMathTest {
     }
 
     @Test
+    void branch_countsAllTopicReviews_butKeepsOnlyTheFirstEightTextsAsASample() {
+        List<PlaceFacts.TopicReview> twelve = new java.util.ArrayList<>();
+        for (int i = 1; i <= 12; i++) {
+            twelve.add(new PlaceFacts.TopicReview(4.0, "review " + i));   // most similar first, as TopicSearch returns them
+        }
+
+        PlaceFacts.Branch branch = RatingMath.branch(new BranchFinder.Branch(PARADISE, 1.1),
+                stats(28, 4.4, 2.9, 3.7), List.of(), twelve);
+
+        assertThat(branch.topicReviewCount()).isEqualTo(12);
+        assertThat(branch.topicReviews()).extracting(PlaceFacts.TopicReview::text)
+                .containsExactly("review 1", "review 2", "review 3", "review 4",
+                        "review 5", "review 6", "review 7", "review 8");
+    }
+
+    @Test
     void branch_withoutReviews_hasZeroReviewsAndNoAverages() {
         PlaceFacts.Branch branch = RatingMath.branch(new BranchFinder.Branch(PARADISE, 5.04), null, List.of(), List.of());
 
         assertThat(branch.distanceKm()).isEqualTo(5.0);
         assertThat(branch.reviewCount()).isZero();
-        assertThat(branch.avgFood()).isNull();
-        assertThat(branch.avgAmbience()).isNull();
-        assertThat(branch.avgOverall()).isNull();
+        assertThat(branch.foodRating()).isNull();
+        assertThat(branch.rating()).isNull();
         assertThat(branch.topicFound()).isFalse();
     }
 
@@ -86,7 +100,7 @@ class RatingMathTest {
 
         assertThat(chain.openBranches()).isEqualTo(5);
         assertThat(chain.reviewCount()).isEqualTo(4);
-        assertThat(chain.avgOverall()).isEqualTo(2.0);
+        assertThat(chain.rating()).isEqualTo(2.0);
     }
 
     @Test
@@ -95,7 +109,7 @@ class RatingMathTest {
 
         assertThat(chain.openBranches()).isEqualTo(3);
         assertThat(chain.reviewCount()).isZero();
-        assertThat(chain.avgOverall()).isNull();
+        assertThat(chain.rating()).isNull();
     }
 
     @Test

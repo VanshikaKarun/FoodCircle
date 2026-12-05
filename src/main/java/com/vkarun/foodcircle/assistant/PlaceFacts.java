@@ -32,27 +32,30 @@ public record PlaceFacts(
         NOT_FOUND          // no branch has any
     }
 
-    // Overview over all open branches. avgOverall is null when no branch has a review yet.
-    public record Chain(int openBranches, Double avgOverall, int reviewCount) {
+    // Overview over all open branches. rating = average overall rating of all their reviews; null when none has one.
+    public record Chain(int openBranches, Double rating, int reviewCount) {
     }
 
-    // One branch. The averages and reviewCount cover ALL its reviews; the topic fields only the on-topic ones.
-    // Averages are rounded to one decimal and null when the branch has no rating of that kind.
+    // One branch. rating, foodRating and reviewCount cover ALL its reviews; the topic fields only the on-topic ones.
+    // Field names are chosen for the model (first live run 2026-12-04: it presented the food average as "the rating"):
+    //   rating     = the overall rating, THE number for "how good is this branch"
+    //   foodRating = the food in general (all dishes), not the asked dish; for that dish the model uses topicDishes
+    // Ambience is left out on purpose (rarely asked, one more number to confuse). Rounded to one decimal; null when the
+    // branch has no rating of that kind.
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Branch(
             String name,
             String address,          // often null in OSM data (D23)
             double distanceKm,       // rounded to 0.1 km
-            Double avgFood,
-            Double avgAmbience,
-            Double avgOverall,
+            Double rating,
+            Double foodRating,
             int reviewCount,
             // The topic = what the user asked about (lookingFor, e.g. "biryani"). When nothing about it was found:
             // topicFound false, count 0, both lists empty.
             boolean topicFound,
-            int topicReviewCount,              // on-topic reviews among the 30 closest we look at, so at most 30
+            int topicReviewCount,              // ALL on-topic reviews found (we check the 30 closest)
             List<DishCount> topicDishes,       // dishes whose name contains lookingFor, e.g. "Chicken biryani"
-            List<TopicReview> topicReviews) {  // the on-topic reviews, most similar first
+            List<TopicReview> topicReviews) {  // a sample: the most similar on-topic reviews, at most 8 (see RatingMath)
     }
 
     // How often a dish was marked liked / disliked in the branch's reviews (dishes listed without an opinion are not

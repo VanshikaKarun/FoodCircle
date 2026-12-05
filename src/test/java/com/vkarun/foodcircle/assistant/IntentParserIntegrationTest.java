@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 // Call 1 against the REAL Ollama (skipped when it is off). The three questions that went wrong on 2026-12-02 with a
-// one-line prompt. They are NOT the examples in IntentPrompt, so a pass means the model understood, not copied.
+// one-line prompt. They are NOT the examples in Prompts.INTENT, so a pass means the model understood, not copied.
 class IntentParserIntegrationTest {
 
     private static IntentParser parser;
