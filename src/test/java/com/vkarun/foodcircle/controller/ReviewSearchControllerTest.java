@@ -66,11 +66,11 @@ class ReviewSearchControllerTest {
     @Test
     void ollamaDown_returns503AsAProblemDocument() throws Exception {
         given(searchService.search(anyString(), anyInt()))
-                .willThrow(ApiException.serviceUnavailable("Search is not available right now. Please try again later."));
+                .willThrow(ApiException.serviceUnavailable("This feature is not available right now. Please try again later."));
 
         mockMvc.perform(get("/api/reviews/search").param("q", "tea"))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.detail").value("Search is not available right now. Please try again later."));
+                .andExpect(jsonPath("$.detail").value("This feature is not available right now. Please try again later."));
     }
 }

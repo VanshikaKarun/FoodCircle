@@ -47,18 +47,22 @@ public class IntentParser {
             return fallback(question);
         }
         String lookingFor = isBlank(raw.lookingFor()) ? question.strip() : raw.lookingFor().strip();
+        AssistantIntent.Aspect aspect = raw.aspect() == null ? AssistantIntent.Aspect.OVERALL : raw.aspect();
 
         // PLACE needs a name; without one we cannot look anything up, so treat it as a nearby search.
         if (raw.type() == AssistantIntent.Type.PLACE && !isBlank(raw.placeName())) {
-            return new AssistantIntent(AssistantIntent.Type.PLACE, raw.placeName().strip(), null, raw.category(), lookingFor);
+            return new AssistantIntent(AssistantIntent.Type.PLACE, raw.placeName().strip(), null, raw.category(), lookingFor,
+                    aspect);
         }
         // NEARBY: never a place name, always a usable radius.
-        return new AssistantIntent(AssistantIntent.Type.NEARBY, null, radius(raw.radiusKm()), raw.category(), lookingFor);
+        return new AssistantIntent(AssistantIntent.Type.NEARBY, null, radius(raw.radiusKm()), raw.category(), lookingFor,
+                aspect);
     }
 
     // Used when call 1 gives nothing usable: search around the user with the whole question as the search text.
     static AssistantIntent fallback(String question) {
-        return new AssistantIntent(AssistantIntent.Type.NEARBY, null, DEFAULT_RADIUS_KM, null, question.strip());
+        return new AssistantIntent(AssistantIntent.Type.NEARBY, null, DEFAULT_RADIUS_KM, null, question.strip(),
+                AssistantIntent.Aspect.OVERALL);
     }
 
     // null, zero, negative or not a number -> default; too big -> the maximum.

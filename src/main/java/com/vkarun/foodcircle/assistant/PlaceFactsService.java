@@ -1,7 +1,6 @@
 package com.vkarun.foodcircle.assistant;
 
-import com.vkarun.foodcircle.ai.OllamaClient;
-import com.vkarun.foodcircle.common.ApiException;
+import com.vkarun.foodcircle.ai.QueryEmbedder;
 import com.vkarun.foodcircle.repository.ReviewRepository;
 import com.vkarun.foodcircle.repository.ReviewRepository.PlaceRatingStats;
 import org.slf4j.Logger;
@@ -31,14 +30,14 @@ public class PlaceFactsService {
     private final BranchFinder branchFinder;
     private final TopicSearch topicSearch;
     private final ReviewRepository reviewRepository;
-    private final OllamaClient ollamaClient;
+    private final QueryEmbedder queryEmbedder;
 
     public PlaceFactsService(BranchFinder branchFinder, TopicSearch topicSearch, ReviewRepository reviewRepository,
-                             OllamaClient ollamaClient) {
+                             QueryEmbedder queryEmbedder) {
         this.branchFinder = branchFinder;
         this.topicSearch = topicSearch;
         this.reviewRepository = reviewRepository;
-        this.ollamaClient = ollamaClient;
+        this.queryEmbedder = queryEmbedder;
     }
 
     // The facts for a question about one named place, or empty when no place has that name (the caller then replies
@@ -52,7 +51,7 @@ public class PlaceFactsService {
         }
 
         // 2. The topic's vector: one Ollama call per question.
-        float[] topicVector = embed(lookingFor);
+        float[] topicVector = queryEmbedder.embed(lookingFor);
 
         // 3. Ratings of all branches in one query, kept by place id. A branch without reviews has no entry.
         List<Long> placeIds = new ArrayList<>();
@@ -101,15 +100,4 @@ public class PlaceFactsService {
         return RatingMath.branch(branch, statsByPlaceId.get(placeId), topic.dishes(), topic.reviews());
     }
 
-    // The topic's vector, made like the reviews' (same model, normalised by the client).
-    private float[] embed(String text) {
-        try {
-            return ollamaClient.embed(text);
-        } catch (RuntimeException e) {
-            // Call 2 needs the same Ollama, so without it there is no answer anyway: an honest 503 (user decision
-            // 2026-12-04), not a 500.
-            log.warn("place facts: embedding the topic failed: {}", e.toString());
-            throw ApiException.serviceUnavailable("The assistant is not available right now. Please try again later.");
-        }
-    }
 }

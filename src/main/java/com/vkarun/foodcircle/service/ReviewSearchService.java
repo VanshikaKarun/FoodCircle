@@ -1,7 +1,6 @@
 package com.vkarun.foodcircle.service;
 
-import com.vkarun.foodcircle.ai.OllamaClient;
-import com.vkarun.foodcircle.common.ApiException;
+import com.vkarun.foodcircle.ai.QueryEmbedder;
 import com.vkarun.foodcircle.common.AppConstants;
 import com.vkarun.foodcircle.dto.ReviewResponse;
 import com.vkarun.foodcircle.dto.ReviewSearchResult;
@@ -24,13 +23,13 @@ public class ReviewSearchService {
 
     private static final Logger log = LoggerFactory.getLogger(ReviewSearchService.class);
 
-    private final OllamaClient ollamaClient;
+    private final QueryEmbedder queryEmbedder;
     private final ReviewEmbeddingRepository embeddingRepository;
     private final ReviewRepository reviewRepository;
 
-    public ReviewSearchService(OllamaClient ollamaClient, ReviewEmbeddingRepository embeddingRepository,
+    public ReviewSearchService(QueryEmbedder queryEmbedder, ReviewEmbeddingRepository embeddingRepository,
                                ReviewRepository reviewRepository) {
-        this.ollamaClient = ollamaClient;
+        this.queryEmbedder = queryEmbedder;
         this.embeddingRepository = embeddingRepository;
         this.reviewRepository = reviewRepository;
     }
@@ -38,7 +37,7 @@ public class ReviewSearchService {
     // No @Transactional on purpose: the Ollama call can take seconds and must not hold a database connection meanwhile.
     // Each repository call below runs in its own short read transaction.
     public List<ReviewSearchResult> search(String query, int limit) {
-        float[] vector = embed(query.strip());
+        float[] vector = queryEmbedder.embed(query.strip());
 
         List<ReviewEmbeddingRepository.Neighbour> hits =
                 embeddingRepository.findClosest(vector, AppConstants.Ollama.EMBEDDING_MODEL, limit);
@@ -57,14 +56,4 @@ public class ReviewSearchService {
         return results;
     }
 
-    // The question's vector, made like the reviews' (same model, normalised by the client).
-    private float[] embed(String query) {
-        try {
-            return ollamaClient.embed(query);
-        } catch (RuntimeException e) {
-            // Without the question's vector there is nothing to compare: an honest 503, not a 500 (user decision 4a).
-            log.warn("review search: embedding the question failed: {}", e.toString());
-            throw ApiException.serviceUnavailable("Search is not available right now. Please try again later.");
-        }
-    }
 }

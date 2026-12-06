@@ -8,15 +8,16 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-// The JSON Schema of AssistantIntent, sent to Ollama in response_format so the reply must have exactly our 5 fields
-// (JSON schema mode, user decision 2026-12-02). Jackson turns these maps and lists into the JSON below:
+// The JSON Schema of AssistantIntent, sent to Ollama in response_format so the reply must have exactly our 6 fields
+// (JSON schema mode, user decision 2026-12-02; aspect added 2026-12-06). Jackson turns these maps and lists into the JSON below:
 // {"type": "object",
 //  "properties": {"type":       {"type": "string", "enum": ["PLACE", "NEARBY"]},
 //                 "placeName":  {"type": ["string", "null"]},
 //                 "radiusKm":   {"type": ["number", "null"]},
 //                 "category":   {"type": ["string", "null"], "enum": ["CAFE", "RESTAURANT", "FAST_FOOD", null]},
-//                 "lookingFor": {"type": "string"}},
-//  "required": ["type", "placeName", "radiusKm", "category", "lookingFor"],
+//                 "lookingFor": {"type": "string"},
+//                 "aspect":     {"type": ["string", "null"], "enum": ["FOOD", "AMBIENCE", null]}},
+//  "required": ["type", "placeName", "radiusKm", "category", "lookingFor", "aspect"],
 //  "additionalProperties": false}
 // It fixes the SHAPE only; what the fields mean is explained in the prompt, and Java checks the values.
 final class IntentSchema {
@@ -34,6 +35,9 @@ final class IntentSchema {
         properties.put("radiusKm", Map.of("type", List.of("number", "null")));
         properties.put("category", Map.of("type", List.of("string", "null"), "enum", enumNamesOrNull(PlaceCategory.values())));
         properties.put("lookingFor", Map.of("type", "string"));
+        // Only FOOD and AMBIENCE are offered: OVERALL is Java's default for "no aspect", not a choice for the model.
+        Enum<?>[] modelAspects = {AssistantIntent.Aspect.FOOD, AssistantIntent.Aspect.AMBIENCE};
+        properties.put("aspect", Map.of("type", List.of("string", "null"), "enum", enumNamesOrNull(modelAspects)));
 
         Map<String, Object> schema = new LinkedHashMap<>();
         schema.put("type", "object");

@@ -26,7 +26,8 @@ class AssistantServiceTest {
     private final AssistantService service = new AssistantService(intentParser, placeFactsService, placeAnswerWriter);
 
     private static final AssistantIntent PLACE_INTENT =
-            new AssistantIntent(AssistantIntent.Type.PLACE, "Paradise", null, null, "biryani");
+            new AssistantIntent(AssistantIntent.Type.PLACE, "Paradise", null, null, "biryani",
+                    AssistantIntent.Aspect.FOOD);
 
     private static final PlaceFacts FACTS = new PlaceFacts("Paradise", "biryani", PlaceFacts.TopicResult.AT_NEAREST,
             new PlaceFacts.Chain(1, 4.5, 1),
@@ -61,7 +62,8 @@ class AssistantServiceTest {
 
     @Test
     void nearbyQuestion_getsTheFixedNotReadyReply_withoutFactsOrCall2() {
-        AssistantIntent nearby = new AssistantIntent(AssistantIntent.Type.NEARBY, null, 4.0, null, "coffee");
+        AssistantIntent nearby = new AssistantIntent(AssistantIntent.Type.NEARBY, null, 4.0, null, "coffee",
+                AssistantIntent.Aspect.FOOD);
         when(intentParser.understand("good coffee near me")).thenReturn(nearby);
 
         AssistantResponse response = service.ask("good coffee near me", 17.44, 78.39);

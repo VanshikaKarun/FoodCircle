@@ -37,6 +37,7 @@ class IntentParserIntegrationTest {
         assertThat(intent.placeName()).isNull();
         assertThat(intent.radiusKm()).isEqualTo(8.0);
         assertThat(intent.category()).isEqualTo(PlaceCategory.CAFE);
+        assertThat(intent.aspect()).isEqualTo(AssistantIntent.Aspect.FOOD);
     }
 
     @Test
@@ -48,6 +49,7 @@ class IntentParserIntegrationTest {
         assertThat(intent.placeName()).containsIgnoringCase("paradise");
         assertThat(intent.radiusKm()).isNull();
         assertThat(intent.lookingFor()).containsIgnoringCase("biryani");
+        assertThat(intent.aspect()).isEqualTo(AssistantIntent.Aspect.FOOD);
     }
 
     @Test
@@ -58,6 +60,7 @@ class IntentParserIntegrationTest {
         assertThat(intent.type()).isEqualTo(AssistantIntent.Type.NEARBY);
         assertThat(intent.placeName()).isNull();
         assertThat(intent.radiusKm()).isEqualTo(IntentParser.DEFAULT_RADIUS_KM);   // no distance given -> the default
+        assertThat(intent.aspect()).isEqualTo(AssistantIntent.Aspect.AMBIENCE);
     }
 
     private static boolean ollamaIsRunning() {
