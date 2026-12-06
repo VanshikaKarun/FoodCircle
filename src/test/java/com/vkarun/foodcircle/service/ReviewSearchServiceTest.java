@@ -1,6 +1,7 @@
 package com.vkarun.foodcircle.service;
 
 import com.vkarun.foodcircle.ai.OllamaClient;
+import com.vkarun.foodcircle.ai.QueryEmbedder;
 import com.vkarun.foodcircle.common.ApiException;
 import com.vkarun.foodcircle.common.AppConstants;
 import com.vkarun.foodcircle.dto.ReviewSearchResult;
@@ -38,7 +39,7 @@ import static org.mockito.BDDMockito.given;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("test")
-@Import(ReviewSearchService.class)
+@Import({ReviewSearchService.class, QueryEmbedder.class})
 class ReviewSearchServiceTest {
 
     @MockitoBean

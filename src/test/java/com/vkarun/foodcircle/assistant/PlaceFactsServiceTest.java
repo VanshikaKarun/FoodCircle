@@ -1,6 +1,7 @@
 package com.vkarun.foodcircle.assistant;
 
 import com.vkarun.foodcircle.ai.OllamaClient;
+import com.vkarun.foodcircle.ai.QueryEmbedder;
 import com.vkarun.foodcircle.common.ApiException;
 import com.vkarun.foodcircle.common.AppConstants;
 import com.vkarun.foodcircle.entity.OsmType;
@@ -40,7 +41,7 @@ import static org.mockito.Mockito.verify;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("test")
-@Import({PlaceFactsService.class, BranchFinder.class, TopicSearch.class})
+@Import({PlaceFactsService.class, BranchFinder.class, TopicSearch.class, QueryEmbedder.class})
 class PlaceFactsServiceTest {
 
     private static final double USER_LAT = 17.40;

@@ -20,6 +20,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.assertj.core.api.Assertions.within;
 
 // ReviewEmbeddingRepository.findTopPlacesForTopic against the real test database. The topic vector is (1, 0, ...);
 // a review vector (1, 0) has similarity 1 (on topic), (0.8, 0.6) has 0.8 (on topic), (0.5, 0.866) about 0.5 and
@@ -72,15 +73,35 @@ class PlaceTopicRankingTest {
 
     // food and ambience equal, so the review's overall rating is that number.
     private void review(Place place, int rating, float[] vector) {
-        Review review = reviewRepository.save(new Review(asha, place, rating, rating, null));
+        review(place, rating, rating, vector);
+    }
+
+    private void review(Place place, Integer food, Integer ambience, float[] vector) {
+        Review review = reviewRepository.save(new Review(asha, place, food, ambience, null));
         embeddingRepository.save(new ReviewEmbedding(review, AppConstants.Ollama.EMBEDDING_MODEL, vector));
     }
 
     private List<PlaceTopicScore> top(List<Place> places, int limit) {
+        return top(places, "OVERALL", limit);
+    }
+
+    private List<PlaceTopicScore> top(List<Place> places, String aspect, int limit) {
         entityManager.flush();   // native SQL sees only rows already sent to the database
         List<Long> ids = places.stream().map(Place::getId).toList();
-        return embeddingRepository.findTopPlacesForTopic(TOPIC, AppConstants.Ollama.EMBEDDING_MODEL, ids,
+        return embeddingRepository.findTopPlacesForTopic(TOPIC, AppConstants.Ollama.EMBEDDING_MODEL, ids, aspect,
                 MIN_SIMILARITY, 2, limit);
+    }
+
+    @Test
+    void aspectPicksTheRating_aMissingRatingFallsBackToOverall() {
+        Place place = place("Great food, loud room");
+        review(place, 5, 1, ON);        // overall 3.0
+        review(place, 5, 1, ON);        // overall 3.0
+        review(place, null, 3, ON);     // no food rating: overall 3.0 is used for FOOD
+
+        assertThat(top(List.of(place), "FOOD", 5).get(0).getTopicRating()).isEqualTo((5 + 5 + 3) / 3.0, within(0.001));
+        assertThat(top(List.of(place), "AMBIENCE", 5).get(0).getTopicRating()).isEqualTo((1 + 1 + 3) / 3.0, within(0.001));
+        assertThat(top(List.of(place), "OVERALL", 5).get(0).getTopicRating()).isEqualTo(3.0, within(0.001));
     }
 
     @Test

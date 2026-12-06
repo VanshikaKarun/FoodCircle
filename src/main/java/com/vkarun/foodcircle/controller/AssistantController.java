@@ -13,7 +13,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 // The assistant (D41). A GET for now (user decision 2026-12-04): public like every GET (SecurityConfig), so it can be
-// tried without logging in while JWT is on hold. Each request costs 2 chat calls + 1 embedding on the laptop.
+// tried without logging in while JWT is on hold. Each request costs call 1 + 1 embedding, plus call 2 on the PLACE
+// path when there are reviews to summarise (NEARBY never makes call 2).
 @Tag(name = "Assistant")
 @RestController
 public class AssistantController {
@@ -24,10 +25,11 @@ public class AssistantController {
         this.assistantService = assistantService;
     }
 
-    @Operation(summary = "Ask a question about a food place",
-            description = "e.g. \"Is Paradise's biryani good?\" with your location. Returns the answer plus what the "
-                    + "assistant understood and the facts it used. Needs Ollama running locally; 503 if it is not "
-                    + "available. Questions about places nearby are not supported yet.")
+    @Operation(summary = "Ask a question about a food place or about places nearby",
+            description = "e.g. \"Is Paradise's biryani good?\" or \"best coffee near me within 3 km\", with your "
+                    + "location. Returns the answer plus what the assistant understood and the facts it used "
+                    + "(placeFacts or nearbyFacts). Distances are straight-line. Needs Ollama running locally; 503 if "
+                    + "it is not available.")
     @GetMapping("/api/assistant")
     public AssistantResponse ask(
             // 200 characters: enough for a real question, and nobody can send a whole essay to the model.

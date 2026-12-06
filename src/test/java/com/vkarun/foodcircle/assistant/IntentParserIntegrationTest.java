@@ -37,6 +37,8 @@ class IntentParserIntegrationTest {
         assertThat(intent.placeName()).isNull();
         assertThat(intent.radiusKm()).isEqualTo(8.0);
         assertThat(intent.category()).isEqualTo(PlaceCategory.CAFE);
+        // No check on aspect here: with the same prompt the model gave FOOD 3 times, then AMBIENCE 6 times
+        // (2026-12-06). The user accepted that call 1's aspect is sometimes wrong for this question.
     }
 
     @Test
@@ -48,6 +50,7 @@ class IntentParserIntegrationTest {
         assertThat(intent.placeName()).containsIgnoringCase("paradise");
         assertThat(intent.radiusKm()).isNull();
         assertThat(intent.lookingFor()).containsIgnoringCase("biryani");
+        assertThat(intent.aspect()).isEqualTo(AssistantIntent.Aspect.FOOD);
     }
 
     @Test
@@ -58,6 +61,7 @@ class IntentParserIntegrationTest {
         assertThat(intent.type()).isEqualTo(AssistantIntent.Type.NEARBY);
         assertThat(intent.placeName()).isNull();
         assertThat(intent.radiusKm()).isEqualTo(IntentParser.DEFAULT_RADIUS_KM);   // no distance given -> the default
+        assertThat(intent.aspect()).isEqualTo(AssistantIntent.Aspect.AMBIENCE);
     }
 
     private static boolean ollamaIsRunning() {

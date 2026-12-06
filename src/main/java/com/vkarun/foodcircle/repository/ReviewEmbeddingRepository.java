@@ -74,15 +74,19 @@ public interface ReviewEmbeddingRepository extends JpaRepository<ReviewEmbedding
     // Assistant NEARBY path (user decisions 2026-12-06): the best places for a topic among the given places.
     // A review is on topic when its similarity (1 - cosine distance) is at least minSimilarity. PostgreSQL groups the
     // on-topic reviews per place, keeps places with at least minReviews of them, and ranks by topicRating = the average
-    // overall rating (D13 rule, per review) of those on-topic reviews; ties: more on-topic reviews, then place id.
+    // rating of those on-topic reviews; ties: more on-topic reviews, then place id.
+    // Which rating: aspect "FOOD" -> food_rating, "AMBIENCE" -> ambience_rating, "OVERALL" -> the D13 overall. A review
+    // without the chosen rating (ratings are optional) counts with its overall rating instead (the coalesce).
     // Only `limit` rows come back, however many reviews match. placeIds must not be empty: "in ()" is invalid SQL.
     @Query(nativeQuery = true, value = """
             select r.place_id as placeId,
                    count(*) as topicReviewCount,
-                   cast(avg(round(
-                           cast(coalesce(r.food_rating, 0) + coalesce(r.ambience_rating, 0) as numeric)
-                           / nullif(cast(r.food_rating is not null as int) + cast(r.ambience_rating is not null as int), 0),
-                           1)) as double precision) as topicRating
+                   cast(avg(coalesce(
+                           case :aspect when 'FOOD' then cast(r.food_rating as numeric)
+                                        when 'AMBIENCE' then cast(r.ambience_rating as numeric) end,
+                           round(cast(coalesce(r.food_rating, 0) + coalesce(r.ambience_rating, 0) as numeric)
+                                 / nullif(cast(r.food_rating is not null as int) + cast(r.ambience_rating is not null as int), 0),
+                                 1))) as double precision) as topicRating
             from review_embeddings e
             join reviews r on r.id = e.review_id
             where r.place_id in (:placeIds)
@@ -93,7 +97,7 @@ public interface ReviewEmbeddingRepository extends JpaRepository<ReviewEmbedding
             order by topicRating desc, topicReviewCount desc, r.place_id
             limit :limit""")
     List<PlaceTopicScore> findTopPlacesForTopic(@Param("vector") float[] vector, @Param("model") String model,
-                                                @Param("placeIds") Collection<Long> placeIds,
+                                                @Param("placeIds") Collection<Long> placeIds, @Param("aspect") String aspect,
                                                 @Param("minSimilarity") double minSimilarity,
                                                 @Param("minReviews") int minReviews, @Param("limit") int limit);
 }

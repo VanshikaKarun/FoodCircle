@@ -39,9 +39,10 @@ class AssistantControllerTest {
     // No token on purpose: the assistant is a public GET for now.
     @Test
     void ask_withoutAToken_returnsAnswerAndIntent() throws Exception {
-        AssistantIntent intent = new AssistantIntent(AssistantIntent.Type.PLACE, "Paradise", null, null, "biryani");
+        AssistantIntent intent = new AssistantIntent(AssistantIntent.Type.PLACE, "Paradise", null, null, "biryani",
+                AssistantIntent.Aspect.FOOD);
         given(assistantService.ask("Is Paradise's biryani good?", 17.44, 78.39))
-                .willReturn(new AssistantResponse("The biryani is liked.", intent, null));
+                .willReturn(new AssistantResponse("The biryani is liked.", intent, null, null));
 
         mockMvc.perform(get("/api/assistant")
                         .param("question", "Is Paradise's biryani good?").param("lat", "17.44").param("lng", "78.39"))

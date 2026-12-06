@@ -20,8 +20,9 @@ class IntentSchemaTest {
                                 "placeName":  {"type": ["string", "null"]},
                                 "radiusKm":   {"type": ["number", "null"]},
                                 "category":   {"type": ["string", "null"], "enum": ["CAFE", "RESTAURANT", "FAST_FOOD", null]},
-                                "lookingFor": {"type": "string"}},
-                 "required": ["type", "placeName", "radiusKm", "category", "lookingFor"],
+                                "lookingFor": {"type": "string"},
+                                "aspect":     {"type": ["string", "null"], "enum": ["FOOD", "AMBIENCE", null]}},
+                 "required": ["type", "placeName", "radiusKm", "category", "lookingFor", "aspect"],
                  "additionalProperties": false}""");
 
         // Compares content, not text: the order of keys inside an object does not matter
