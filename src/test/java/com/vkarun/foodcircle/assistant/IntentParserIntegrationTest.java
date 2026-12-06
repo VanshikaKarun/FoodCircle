@@ -37,7 +37,8 @@ class IntentParserIntegrationTest {
         assertThat(intent.placeName()).isNull();
         assertThat(intent.radiusKm()).isEqualTo(8.0);
         assertThat(intent.category()).isEqualTo(PlaceCategory.CAFE);
-        assertThat(intent.aspect()).isEqualTo(AssistantIntent.Aspect.FOOD);
+        // No check on aspect here: with the same prompt the model gave FOOD 3 times, then AMBIENCE 6 times
+        // (2026-12-06). The user accepted that call 1's aspect is sometimes wrong for this question.
     }
 
     @Test

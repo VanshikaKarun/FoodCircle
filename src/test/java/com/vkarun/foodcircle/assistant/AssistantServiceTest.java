@@ -15,7 +15,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-// Which path the assistant takes, with all three steps as Mockito fakes (no model, no database).
+// Which path the assistant takes, with every step as a Mockito fake (no model, no database).
 class AssistantServiceTest {
 
     private static final String QUESTION = "Is Paradise's biryani good?";
@@ -23,7 +23,9 @@ class AssistantServiceTest {
     private final IntentParser intentParser = mock(IntentParser.class);
     private final PlaceFactsService placeFactsService = mock(PlaceFactsService.class);
     private final PlaceAnswerWriter placeAnswerWriter = mock(PlaceAnswerWriter.class);
-    private final AssistantService service = new AssistantService(intentParser, placeFactsService, placeAnswerWriter);
+    private final NearbyFactsService nearbyFactsService = mock(NearbyFactsService.class);
+    private final AssistantService service =
+            new AssistantService(intentParser, placeFactsService, placeAnswerWriter, nearbyFactsService);
 
     private static final AssistantIntent PLACE_INTENT =
             new AssistantIntent(AssistantIntent.Type.PLACE, "Paradise", null, null, "biryani",
@@ -45,7 +47,8 @@ class AssistantServiceTest {
 
         assertThat(response.answer()).isEqualTo("The biryani is liked.");
         assertThat(response.intent()).isEqualTo(PLACE_INTENT);
-        assertThat(response.facts()).isEqualTo(FACTS);
+        assertThat(response.placeFacts()).isEqualTo(FACTS);
+        assertThat(response.nearbyFacts()).isNull();
     }
 
     @Test
@@ -56,20 +59,24 @@ class AssistantServiceTest {
         AssistantResponse response = service.ask(QUESTION, 17.44, 78.39);
 
         assertThat(response.answer()).isEqualTo("I couldn't find a place called \"Paradise\" in Hyderabad.");
-        assertThat(response.facts()).isNull();
+        assertThat(response.placeFacts()).isNull();
         verify(placeAnswerWriter, never()).write(any());
     }
 
     @Test
-    void nearbyQuestion_getsTheFixedNotReadyReply_withoutFactsOrCall2() {
+    void nearbyQuestion_buildsNearbyFacts_andJavaWritesTheAnswer_withoutCall2() {
         AssistantIntent nearby = new AssistantIntent(AssistantIntent.Type.NEARBY, null, 4.0, null, "coffee",
                 AssistantIntent.Aspect.FOOD);
+        NearbyFacts nearbyFacts = new NearbyFacts("coffee", AssistantIntent.Aspect.FOOD, 4.0, null, 403, List.of());
         when(intentParser.understand("good coffee near me")).thenReturn(nearby);
+        when(nearbyFactsService.build(nearby, 17.44, 78.39)).thenReturn(nearbyFacts);
 
         AssistantResponse response = service.ask("good coffee near me", 17.44, 78.39);
 
-        assertThat(response.answer()).isEqualTo(AssistantService.NEARBY_NOT_READY);
+        assertThat(response.answer()).isEqualTo(NearbySentences.write(nearbyFacts));
         assertThat(response.intent()).isEqualTo(nearby);
+        assertThat(response.nearbyFacts()).isEqualTo(nearbyFacts);
+        assertThat(response.placeFacts()).isNull();
         verify(placeFactsService, never()).build(anyString(), anyString(), anyDouble(), anyDouble());
         verify(placeAnswerWriter, never()).write(any());
     }
